@@ -157,9 +157,17 @@ secrets/
     llm             # Model API keys (if cloud LLM used)
   virtual-assistant/
     jwt             # JWT signing key
-    llm             # Cloud LLM API keys (if cloud LLM used)
+    llm             # Cloud LLM API keys (Anthropic, OpenAI, Copilot — if cloud LLM used)
     telegram        # Bot token
-    smtp            # Host, port, username, password
+    smtp            # SMTP username and password
+    cloudflare      # Tunnel credentials, JWT validation config
+    fuel-finder     # GOV.UK One Login OAuth credentials
+    nav-providers   # Google Maps API key, Mapbox API key
+    translation     # DeepL API key
+    family-server   # Family server registration token, comms credentials, sibling encryption key
+    encryption      # Encryption salt, memories backup encryption key
+    sip             # Asterisk SIP credentials, SIP trunk provider credentials
+    hunter-api      # Hunter Industries API credentials
   bibliotheca-fabulae/
     sources         # Per-source encrypted credentials
     smtp            # Host, port, username, password

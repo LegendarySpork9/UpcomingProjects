@@ -37,7 +37,9 @@
 33. [Future: Droid Assistant Edition](#33-future-droid-assistant-edition)
 34. [Addon: Hologram Display](#34-addon-hologram-display)
 35. [Addon: Smart Glasses](#35-addon-smart-glasses)
-36. [Later Skills Detail](#36-later-skills-detail)
+36. [Connected Client: Stark Table](#36-connected-client-stark-table)
+37. [Later Skills Detail](#37-later-skills-detail)
+38. [Required Documentation](#38-required-documentation)
 
 ---
 
@@ -75,6 +77,7 @@ User: "Order me a pepperoni pizza from Dominos"
 - All services bundled as standalone executables
 - Can run from USB (portable mode)
 - Optional: connect to a home server for LLM processing offload (toggle in settings, default off). When enabled, LLM inference is routed to the server if reachable, with automatic fallback to local processing if unavailable
+- **Server drop mid-conversation:** If the server becomes unreachable during a conversation, the assistant attempts a seamless fallback to the local model. The conversation context is compressed if needed to fit the local model's smaller context window. If the context still doesn't fit, the assistant falls back to a graceful restart — informing the user it has switched to local processing and asking them to repeat the last part. The assistant transparently tells the user: "I've switched to local processing — I might be a bit less sharp until the server comes back." It auto-switches back to the server when it becomes available again.
 - Optional: participate in the sibling network (family server) when internet is available
 - Does not gain Multi-Device services (Telegram bot, SIP, mobile sync, multi-device clients)
 
@@ -242,48 +245,58 @@ public interface ISkill
 
 Skills declare their **connectivity requirement** (offline/online) and **default urgency level** for proactive notifications.
 
+**Parameter validation:** When the LLM returns a skill call with invalid or missing parameters, the assistant re-prompts the user for the missing information rather than failing silently. For example, "set a timer" with no duration triggers "How long should the timer be?"
+
 ### MVP Skills (38)
 
-1. Open/close applications
-2. Maths/conversions
-3. Timers/alarms/reminders
-4. Weather
-5. Web search
-6. System controls (volume, brightness)
-7. General Q&A
-8. Email reading/sending
-9. Calendar management
-10. Music playback
-11. File search/management
-12. Navigation/directions
-13. Clipboard management
-14. Screenshot/screen reading
-15. Unit/currency conversion (live rates)
-16. Translation
-17. Dictionary/thesaurus
-18. Note taking
-19. System diagnostics
-20. Quick text drafting
-21. Spotify/media control
-22. Contacts lookup
-23. Clipboard to phone (via Telegram)
-24. Wi-Fi/network info
-25. Code snippets
-26. Bookmark/link management
-27. Calculations with context
-28. Quick polls/decisions
-29. Document reading (PDF etc.)
-30. Startup routines
-31. Text reformatting
-32. Measurement/recipe scaling
-33. Uptime/server monitoring
-34. Clipboard chain
-35. Session handoff
-36. Conversations (contextual chat, personality-driven responses, cross-session memory)
-37. Pomodoro/focus mode (configurable work/break intervals, ambient soundscapes — rain, coffee shop, white noise etc.)
-38. Habit/streak tracking (daily habits, streak counts, gentle reminders, progress summaries)
+| # | Skill | Online |
+|---|---|---|
+| 1 | Open/close applications | No |
+| 2 | Maths/conversions | No |
+| 3 | Timers/alarms/reminders | No |
+| 4 | Weather | Yes |
+| 5 | Web search | Yes |
+| 6 | System controls (volume, brightness) | No |
+| 7 | General Q&A | No |
+| 8 | Email reading/sending | Yes |
+| 9 | Calendar management | Yes |
+| 10 | Music playback | No (local) / Yes (Spotify) |
+| 11 | File search/management | No |
+| 12 | Navigation/directions | Yes (online) / No (OSRM fallback) |
+| 13 | Clipboard management | No |
+| 14 | Screenshot/screen reading | No |
+| 15 | Unit/currency conversion (live rates) | Yes (live rates) / No (cached rates) |
+| 16 | Translation | Yes (DeepL) / No (LibreTranslate local) |
+| 17 | Dictionary/thesaurus | No |
+| 18 | Note taking | No |
+| 19 | System diagnostics | No |
+| 20 | Quick text drafting | No |
+| 21 | Spotify/media control | Yes |
+| 22 | Contacts lookup | No |
+| 23 | Clipboard to phone (via Telegram) | Yes |
+| 24 | Wi-Fi/network info | No |
+| 25 | Code snippets | No |
+| 26 | Bookmark/link management | No |
+| 27 | Calculations with context | No |
+| 28 | Quick polls/decisions | No |
+| 29 | Document reading (PDF etc.) | No |
+| 30 | Startup routines | No |
+| 31 | Text reformatting | No |
+| 32 | Measurement/recipe scaling | No |
+| 33 | Uptime/server monitoring | Yes |
+| 34 | Clipboard chain | No |
+| 35 | Session handoff | LAN |
+| 36 | Conversations (contextual chat, personality-driven responses, cross-session memory) | No |
+| 37 | Pomodoro/focus mode (configurable work/break intervals, ambient soundscapes) | No |
+| 38 | Habit/streak tracking (daily habits, streak counts, gentle reminders, progress summaries) | No |
 
-### Later Skills (15)
+**Skill #26 — Bookmark/link management:** Bookmarks are stored in the assistant's SQLite database (`memories.db`). In multi-device mode, bookmarks sync across devices via the standard sync system.
+
+**Skill #35 — Session handoff:** Transfers an active conversation from one device to another. The user says "continue this on my phone" and the assistant pushes the full conversation context (working memory, current topic, any in-progress skill state) to the target device via the home server. The target device picks up exactly where the other left off. Requires multi-device edition (LAN connectivity to the home server).
+
+**Skill #37 — Pomodoro/focus mode:** When the Pomodoro timer starts a work interval, the assistant automatically enters focus mode (Section 12). When the break interval starts, focus mode lifts. Focus mode can also be entered independently via voice command ("Cortana, focus mode"), schedule, or settings toggle.
+
+### Later Skills (18)
 
 Skills to be added post-MVP. Each depends on specific phases of the core roadmap being complete. Full detail in Section 37.
 
@@ -304,6 +317,9 @@ Skills to be added post-MVP. Each depends on specific phases of the core roadmap
 | 13 | Custom routines | Phase 5 (skills to chain) | Mixed |
 | 14 | Voicemail transcription | Phase 8 (SIP telephony) | No |
 | 15 | Document generation | Phase 4 (desktop UI) | No |
+| 16 | Security camera monitoring | Phase 5 (APIs), Phase 6 (proactive behaviour), Phase 8 (multi-device) | LAN |
+| 17 | Routine learning via observation | Phase 6 (proactive behaviour), Phase 9 (smart home) | No |
+| 18 | Medication and health reminders | Phase 5 (APIs), Phase 6 (proactive behaviour) | No |
 
 ### Offline Skill Behaviour
 
@@ -313,6 +329,20 @@ When an online-required skill is requested offline:
 - Asks if it should queue the action for when connectivity returns
 - Users can pre-configure in preferences which online skills auto-queue (assistant won't ask about those, just queues silently)
 
+### Degraded Service Fallback Chains
+
+When an online service is reachable but degraded, or temporarily unavailable, the assistant chains to the best available fallback rather than giving a flat refusal:
+
+- Use cached data from the last successful request with a disclaimer about its age: "I can't reach the live traffic API, but here's cached data from 2 hours ago"
+- Fall back to alternative services where available (e.g. OSRM for navigation if Google Maps is down)
+- Queue the request for retry if no fallback is available
+
+**Cache limits:** Only the last result per service is cached (not full history). Cache entries have a configurable TTL and expire automatically to prevent stale data accumulating and consuming storage.
+
+### Skill Deprecation Handling
+
+When an external API is permanently unavailable (not just temporarily down), the assistant recognises the pattern (repeated failures over an extended period) and informs the user: "The UK Fuel Finder API appears to be permanently unavailable. Would you like me to search for nearby petrol stations online instead?" The assistant suggests alternatives where possible and disables the affected skill with a note in settings explaining why.
+
 ### Dynamic Skill Registration
 
 Connected client devices can register additional skills with the skill router at runtime. When a device connects, it advertises a set of skills (name, description, parameter schema, applicable context). These skills are added to the router and become available for the LLM to invoke. When the device disconnects, the skills are removed.
@@ -320,6 +350,14 @@ Connected client devices can register additional skills with the skill router at
 The first use of this pattern is the Stark Table (Section 36), which registers mode-aware design skills (3D modelling, mapping, diagramming, drawing, export) when it connects. The pattern is general-purpose and could apply to future connected hardware.
 
 Dynamically registered skills follow the same `ISkill` interface contract. The assistant sends structured commands to the client device's API; the device handles execution.
+
+**Name collision:** Dynamically registered skills are namespaced by their source device to prevent conflicts with local skills. For example, a "draw" skill registered by the Stark Table becomes "stark-table:draw", while a local "draw" skill remains "draw". The LLM is aware of namespaces and routes to the correct skill based on context.
+
+### Skill Dependencies on External Projects
+
+| Skill | External Dependency | Mitigation |
+|---|---|---|
+| HomeBillsTracker integration | HomeBillsTracker Phase 7 (API) | Accepted risk — skill will not be built until the dependency is ready. This is a separate project under the same creator. |
 
 ---
 
@@ -341,20 +379,54 @@ Dynamically registered skills follow the same `ISkill` interface contract. The a
 
 - openWakeWord (free, local, custom trainable)
 - Custom wake word per assistant (trained from the assistant's name)
-- Training is part of first-run setup — user says the name a few times
+- Training is part of first-run setup
+
+**Wake word training:**
+
+- Minimum of 10 samples required, with quality checking on each (noisy or unclear samples are rejected and must be re-recorded)
+- Samples should capture natural variation — casual call ("Hey Cortana"), direct address ("Cortana, what's the weather?"), projected from across the room, and quiet/close at the desk
+- A confidence score is shown after training so the user knows how reliable the wake word is
+- The user can record additional samples at any time to improve confidence
+- The goal is natural recognition — the assistant responds to how the user naturally says the name, not a robotic trigger phrase
+
+**Alternative wake triggers:**
+
+- **Wave gesture** — when the hologram addon is connected and the MediaPipe head tracking toggle is enabled (Section 34), the existing webcam also detects a wave gesture as an alternative to the wake word. MediaPipe supports hand gesture recognition natively — no additional hardware needed.
 
 ### Speaker Recognition
 
 - Voice fingerprinting (SpeechBrain/pyannote-audio/Resemblyzer)
-- Enrolment: user records a few phrases, system stores voiceprint
 - Runtime: incoming audio compared against known voiceprints
+
+**Voiceprint enrolment:**
+
+- Minimum of 10 varied phrases required, with quality checking on each sample
+- Phrases should vary in content to capture the user's vocal range (not just repeating the same sentence)
+- A confidence score is shown after enrolment
+- The user can add more phrases at any time to improve accuracy
+- Enrolment is done during first-run setup for the creator, and via Settings → Voice → Speaker Enrolment for the primary user and guests
+
+### Voice Emotion Detection
+
+The audio pipeline includes emotion classification alongside speaker recognition. SpeechBrain (already used for speaker recognition) supports emotion detection natively. The assistant detects emotional tone (stressed, happy, tired, frustrated, neutral) and adapts its responses:
+
+- **Stressed/frustrated** — shorter, more direct responses. Avoids unnecessary detail.
+- **Tired** — gentler tone, doesn't push for follow-ups
+- **Happy/upbeat** — matches the energy, more conversational
+- **Neutral** — standard behaviour per the personality profile
+
+This is not a separate skill — it feeds into the personality system as additional context for response generation. The LLM receives the detected emotion as part of the conversation context and adjusts accordingly. The assistant never explicitly comments on the user's emotions unless asked.
 
 ### Listening Modes
 
 | Mode | Behaviour | Trigger |
 |---|---|---|
-| **Passive** | Listens only for wake word, ignores everything else | Default on startup, or "go passive" / "that's all" |
-| **Active** | Listens and responds to everything | "Go active" or wake word activates it, then stays active |
+| **Passive** | Listens only for wake word (or wave gesture if hologram enabled), ignores everything else | Default on startup, or "go passive" / "that's all" / silence timeout |
+| **Active** | Listens and responds to everything — conversation flows without repeating the wake word | Wake word activates, stays active until silence timeout (configurable, e.g. 2 minutes of no interaction) |
+| **Active (persistent)** | Same as active but does not timeout — stays active indefinitely | "Cortana, go active" — stays until "Cortana, go passive" or manual toggle |
+| **Silent** | Does not listen or respond. Wake word still works to exit silent mode. | "Cortana, go silent" or settings toggle |
+
+**Transitions:** Wake word or wave gesture transitions from passive to active. Active drops back to passive after the configurable silence timeout. Persistent active mode only exits via voice command or settings toggle. Silent mode exits via wake word (to prevent being stuck) or settings toggle.
 
 ---
 
@@ -376,8 +448,15 @@ Dynamically registered skills follow the same `ISkill` interface contract. The a
 |---|---|---|
 | **Creator** | Toby (recognised by voiceprint across all assistants) | Set name, personality, colours, voice, easter eggs, core memories |
 | **Primary user** | The person the assistant is given to | Full command access, daily use, preferences |
-| **Recognised guest** | Enrolled by primary user | Limited interaction |
+| **Recognised guest** | Enrolled by primary user (see below) | Limited interaction |
 | **Unknown** | Anyone else | Configurable — respond or stay silent |
+
+**Guest enrollment:** Recognised guests can be enrolled through multiple paths:
+
+- **Voice introduction** (primary) — "Hey [assistant], meet Sarah." The assistant asks Sarah to say a few phrases to enrol her voiceprint, then saves her as a recognised guest. Most natural, fits the voice-first philosophy.
+- **Settings UI** — Primary user goes to Settings → Voice → Speaker Enrolment → Add Guest. Useful if the guest isn't present.
+- **On-the-fly recognition** — The assistant hears an unrecognised voice and asks "I don't recognise that voice — would you like to introduce me?" The primary user confirms and the guest enrols on the spot.
+- **Pre-registration** — Primary user tells the assistant about someone before they visit: "My friend Sarah is coming over later." The assistant knows the name but hasn't enrolled a voiceprint yet. When Sarah arrives and speaks, the assistant asks "Is that Sarah?" and enrols if confirmed.
 
 ### Personality Evolution
 
@@ -387,6 +466,7 @@ Dynamically registered skills follow the same `ISkill` interface contract. The a
 - Opinions and personal taste (non-sensitive topics only — never political, religious, or about people)
 - Speaking style (picks up slang, adapts to user)
 - Humour (learns what makes the user laugh, develops its own sense of humour)
+- Response verbosity in context — the assistant learns through the memory system when the user prefers brief vs detailed responses (e.g. mornings vs evenings, quick questions vs deep discussions) and adjusts accordingly. Users can also override per-request ("briefly, what's the weather?"). Base verbosity remains locked as part of the base personality type.
 
 **Cannot change:**
 
@@ -489,6 +569,52 @@ The assistant always has: current topic in full + compressed summaries of earlie
 
 At the end of each conversation (or periodically during long ones), the LLM reviews recent turns and extracts anything worth keeping as a separate prompt.
 
+### Conversation Summarisation
+
+At the end of each session, the LLM summarises the conversation for episodic memory storage. The summarisation prompt focuses on:
+
+**Include in the summary:**
+
+- Decisions made ("user decided to use UniFi cameras")
+- Facts learned about the user ("user's partner works late on Thursdays")
+- Tasks completed or in progress ("set up email configuration")
+- Preferences expressed ("user prefers brief answers in the morning")
+- Emotional context if significant ("user was frustrated about the billing issue")
+- Commitments made by either party ("assistant agreed to remind user about the dentist")
+
+**Exclude from the summary:**
+
+- Step-by-step back-and-forth ("user asked X, assistant replied Y, user said Z")
+- Skill outputs that are transient (weather results, search results, timer confirmations)
+- Pleasantries and filler ("hello", "thanks", "goodbye")
+- Information already saved as a separate long-term memory during the conversation (avoid duplication)
+
+**Format:** One concise paragraph per distinct topic discussed in the session. Include approximate timestamps if the conversation spanned a long period. Written in third person ("The user discussed...", "A decision was made to...").
+
+### Memory Retrieval and Disambiguation
+
+When searching memories by embedding similarity, the system applies a confidence threshold to filter out weak matches, then returns the top N most relevant memories (default 5) to the LLM. The LLM determines which retrieved memories are relevant to the current conversation from context. This two-stage approach (threshold filter + LLM judgement) prevents unrelated but similarly-embedded memories from being injected into context.
+
+### Memory Management
+
+**Voice commands:**
+
+- "Forget what I just told you" — deletes the most recent memory saved in this session
+- "Forget that I [specific fact]" — searches for and deletes the specific memory
+- "What do you remember about [topic]?" — retrieves and presents relevant memories for review
+
+**Settings UI:** A dedicated memory browser in the Personality section of settings allows the user to browse, search, and delete individual memories.
+
+### Data Sync
+
+**Per-assistant data** (memories about the user, personality, interests, opinions, episodic memory) syncs between devices the assistant is installed on (phone ↔ desktop) but is **never** shared with other assistant instances. Each assistant is an individual entity with its own memories.
+
+**User data** (preferences, contacts, bookmarks, notes, code snippets) lives on the home server and is accessible to whichever assistant the user is interacting with.
+
+**Real-time sync:** When any data is synced to the home server (whether per-assistant or user data), the server pushes a notification to relevant targets. For user data changes, all assistants and all their devices are notified. For per-assistant data changes, only that assistant's other devices are notified. Devices that are online fetch immediately. Devices that are offline pick it up on their next connection.
+
+**Sync conflict resolution:** For simultaneous edits on different online devices, last-write-wins applies. For offline devices that reconnect with diverged state (e.g. the user switched from a phone that lost connection to a desktop mid-conversation), the most recently active device's conversation state wins. Any data the offline device captured during disconnection (memories saved, preferences changed, skill actions queued) is merged in. The assistant notifies the user: "While your phone was offline, you continued on your desktop. I've kept the desktop version. Your phone had [brief summary of what happened offline]."
+
 ---
 
 ## 12. Proactive Behaviour and Notifications
@@ -517,16 +643,30 @@ Critical urgency is reserved for genuine emergencies. It overrides focus mode un
 
 ### Urgency Determination (three layers)
 
-1. **Skill defaults** — each skill has a base urgency
+1. **Skill defaults** — each skill has a base urgency. Hard rules cap the maximum urgency per skill/detection type (e.g. weather updates can never be critical).
 2. **User overrides** — editable in UI, per skill or per source
-3. **LLM content analysis** — reads actual content, can escalate (e.g. "your dad is in hospital" escalates regardless of default email urgency). Can escalate up, never downgrades user-set levels.
+3. **LLM content analysis** — reads actual content, can escalate (e.g. "your dad is in hospital" escalates regardless of default email urgency). Can escalate up within hard rule limits, never downgrades user-set levels. If the user corrects an escalation ("that didn't need to be urgent"), the assistant learns and factors it into future decisions.
 
 All preferences editable in the UI.
+
+### Notification Queue Ordering
+
+When multiple notifications are queued at the same urgency level (e.g. during focus mode), they are delivered in **chronological order** (oldest first).
+
+### Focus Mode
+
+Focus mode suppresses low-urgency notifications and queues them for later. Entry and exit through multiple paths:
+
+- **Voice command** — "Cortana, focus mode" / "Cortana, end focus mode"
+- **Schedule** — "Focus mode from 9am to 12pm on weekdays"
+- **Pomodoro integration** — the Pomodoro/focus mode skill (MVP #37) automatically enters focus mode during work intervals and lifts it during breaks
+- **Settings toggle** — manual toggle in the UI
 
 ### Startup Behaviour
 
 - Assistant starts, runs pre-flight checks
 - Waits silently for user to speak first
+- **Optional greeting timeout** (configurable in settings, default off): if no interaction for a configurable period after startup, the assistant offers a soft greeting ("Morning, Toby. Anything you need?"). The greeting style matches the assistant's personality.
 - If user greets, assistant greets back and offers startup routine
 - If user greets with a question, assistant greets and answers, then offers routine
 - Never robotic, always conversational, matches personality
@@ -642,6 +782,39 @@ Users may upload 3D avatar models for the hologram display, including models of 
 
 Stores: assistant name, primary user, version, location, creation date, personality summary.
 
+**Offline behaviour:** Distributed assistants run normally without completing registration. The assistant checks in with the Hunter Industries API the moment internet is available and completes registration then. If the API is unreachable, the assistant continues to function and retries on subsequent connections.
+
+**Red Flag deletion:** The Hunter Industries API supports a remote deletion flag per assistant. When set by the creator, the assistant checks this flag on its next periodic call-home and initiates the Red Flag protocol (see below).
+
+### Red Flag Protocol
+
+A creator-only command that triggers a full backup and remote wipe of a distributed assistant. Can be initiated in two ways:
+
+**Voice trigger:**
+
+1. Creator says "Red Flag"
+2. **Stage 1 authentication** — voiceprint recognition + spoken PIN (audible)
+3. **Stage 2 confirmation** — verbal confirmation + passphrase
+4. Deletion protocol begins
+
+**Remote trigger:**
+
+- Creator sets the deletion flag on the Hunter Industries API (via web UI or API call)
+- The assistant detects the flag on its next call-home check
+- Deletion protocol begins immediately (no authentication — the flag was set server-side by the authenticated creator)
+
+**Deletion protocol sequence:**
+
+1. HUD-style overlay appears on the assistant's waveform UI showing the protocol progress
+2. Assistant backs up all data and personality files to the creator's server
+3. Progress bar showing backup upload
+4. Once backup is complete, deletion begins
+5. Waveform gradually dissolves and fades as data is wiped
+6. The assistant's data directory (or USB) is wiped clean
+7. If running from USB — the USB is wiped. If installed — the installation directory is wiped.
+
+The deletion animation is inspired by the Halo Infinite Weapon deletion scene ([reference](https://youtu.be/KFO0P_J322w?si=kp0SoC-qJ8TFzvjR&t=129)).
+
 ### Family Server (optional, separate from Hunter Industries API)
 
 - Opt-in for sibling communication features
@@ -685,10 +858,11 @@ Maximum messages per day is configurable. Creator can set a "chattiness" level.
 - Creation date
 - General knowledge
 - General experiences ("my user and I have been playing Halo")
+- **User safety-relevant facts** — allergies, medical conditions, emergency contacts. Facts where not knowing could be harmful. If the user tells one assistant about a peanut allergy, all siblings learn it.
 
 **Private:**
 
-- User's personal data
+- User's personal data (except safety-relevant facts above)
 - Memories about the user
 - Conversations with the user
 - Preferences and config
@@ -785,7 +959,8 @@ The desktop does not have the Google Maps app or the Navigation SDK. Instead:
 2. The route is displayed on an interactive map (Leaflet + OpenStreetMap tiles) in the desktop UI
 3. If glasses are connected to the desktop, the route data is pushed to the glasses HUD for pre-departure review
 4. For actual turn-by-turn guidance, the assistant suggests transferring the route to the phone: "I've planned your route. Shall I send it to your phone for navigation?"
-5. The route is sent to the mobile app, which launches Google Maps and starts the Navigation SDK as described above
+5. **With the mobile app installed:** The route is pushed to the mobile app via the sync system, which launches the user's configured maps app (e.g. Google Maps) with the route pre-loaded via Android intent or iOS URL scheme.
+6. **Without the mobile app:** The assistant sends a deep link to the user's configured maps app via Telegram. The user taps the link to open the route directly in Google Maps (or their preferred maps app).
 
 **Car satnav integration (manufacturer-dependent):**
 
@@ -1113,7 +1288,7 @@ If the home server is unreachable and local hardware is insufficient for the con
 [ok] Falling back to local model (Qwen 2.5 3B Q4) — reduced capability
 ```
 
-If no usable model is available locally or remotely, the pre-flight checker reports the failure and suggests either connecting to the home server or using a machine with better hardware.
+If no usable model is available locally or remotely, the pre-flight checker reports the failure with **specific, actionable guidance**: what hardware component is insufficient (RAM, VRAM, disk space, CPU), what the configured model requires, and concrete options (switch to a smaller model with the specific model name, connect to the home server, or upgrade the specific hardware component). Never a vague "use better hardware" message.
 
 ### Update System
 
@@ -1350,12 +1525,13 @@ The Creator's Workbench is deliberately limited in scope:
 
 | Can do | Cannot do |
 |---|---|
-| Generate files for a new assistant | Modify files for an existing assistant |
-| Seed foundational memories | Edit or remove memories created through interaction |
-| Set core personality traits (locked section) | Set evolved traits — those develop organically |
-| Write the initial purpose statement | Change the purpose after the assistant has been running |
+| Generate files for a new assistant | Edit or remove memories created through interaction |
+| Edit core personality traits for an existing assistant | Set evolved traits — those develop organically |
+| Seed foundational memories | Change evolved traits — those develop organically |
+| Set or update the purpose statement | |
+| Fix mistakes in core personality after creation | |
 
-Once an assistant has been activated and begins accumulating memories and evolving its personality, the workbench has no further role. The assistant's identity is its own from that point forward. Any changes to a running assistant's personality or memories are made through the assistant's own UI (Section 10) or through direct conversation.
+The workbench supports editing existing assistants' **core (locked) personality traits** — name, base tone, creator traits, and easter eggs. This allows the creator to fix mistakes or refine the personality after activation without manually editing files. Evolved traits (interests, speaking style, humour) cannot be changed through the workbench — those are managed through the assistant's own UI (Section 10) or through direct conversation.
 
 ---
 
@@ -1425,38 +1601,46 @@ Voice-primary interface. The KITT waveform dominates, everything else stays out 
 +--------------------------------------+
 ```
 
-- **Top left:** Settings icon (opens settings overlay panel)
+- **Top left:** Settings icon (opens settings overlay). Keyboard shortcut: **Ctrl+E** (configurable in settings). Opens with a smooth animation (style to be determined at implementation). Close button (top right of overlay) or Ctrl+E again to return to the main UI.
 - **Top right:** Mic and speaker status icons — only visible when there's an issue (muted, disconnected, error). Hidden when everything is working.
 - **Centre:** The KITT waveform — coloured circle with reactive audio arcs
 - **Everything else:** Hidden. No chat window, no widgets, no clutter.
 
 ### Desktop — Voice Unavailable (Text Fallback)
 
-A console/text input slides up from the bottom:
+A terminal-style console slides up from the bottom, covering the full window like a drop-down terminal. The waveform dims behind it.
 
 ```
 +--------------------------------------+
 | [settings]                  [mic warn]|
 |                                      |
-|            +--------+                |
-|          +-|        |-+              |
-|        --| |   O    | |--            |
-|          +-|        |-+              |
-|            +--------+                |
+| > Assistant: I can't hear you right  |
+|   now, but you can type to me here.  |
 |                                      |
-|  Assistant: I can't hear you right   |
-|  now, but you can type to me here.   |
+| > You: What's the weather like?      |
 |                                      |
-|  You: _                              |
+| > Assistant: It's 12°C and cloudy    |
+|   in Manchester. Rain expected this  |
+|   afternoon.                         |
+|                                      |
+| > You: _                             |
 |                                      |
 +--------------------------------------+
 ```
 
-The waveform stays visible but dims to indicate degraded mode. When voice comes back, the console slides away.
+**Style:** Terminal aesthetic — monospace font, primary colour (or green) text on dark background. Multiline input supported. Conversation scrolls up as new messages appear. When voice comes back, the console slides away.
 
 ### Desktop — Settings Panel
 
-Overlay slides in from the side. Waveform stays visible — assistant is still active.
+Full-screen overlay (similar to Discord's settings). The main UI (waveform) is hidden while settings is open. A close button (top right) returns to the main UI.
+
+**Layout:** Sidebar navigation on the left with category list. Detail panel on the right showing the selected category's settings. Categories with sub-pages (Skills, Connections) expand in the sidebar to show their children.
+
+**Setup options:** Skills that require configuration (email server, Spotify account, API keys, etc.) can be set up in two ways:
+- **Manual** — configure directly through the settings UI at any time
+- **Conversational** — when a user first tries a skill that needs configuration, the assistant walks them through setup conversationally ("I need your email details to set this up. What's your IMAP server?")
+
+Both paths result in the same stored configuration. External wiki guides will be provided for users who need help finding technical details (IMAP servers, API keys, etc.).
 
 **Settings sections:**
 
@@ -1464,13 +1648,14 @@ Overlay slides in from the side. Waveform stays visible — assistant is still a
 |---|---|
 | General | Preferred name, language, time zone, startup behaviour, tray preference |
 | Voice | Wake word, active/passive mode, voice model, speaker enrolment, mic/speaker selection |
-| Skills | Enable/disable skills, per-skill urgency overrides, auto-queue offline settings, service configuration |
+| Skills | Enable/disable skills, per-skill urgency overrides, auto-queue offline settings. Each skill with configurable options has its own sub-page (e.g. Skills → Email, Skills → Calendar, Skills → Security Cameras) |
 | Appearance | Colours (view/change), font scaling, high contrast, waveform style |
 | Personality | View core traits (read-only), view/manage evolved traits, interests, opinions |
 | Notifications | Urgency settings per skill, focus mode config, Telegram settings |
 | Privacy | Data sharing toggles, family server info, what's being sent |
+| Security | PIN and fingerprint setup for sensitive skill authentication (see Section 26) |
 | Backup | Auto-backup settings, cloud storage config, manual export, restore (browse or drop files) |
-| Connections | Email account, calendar, Spotify, Google Maps API key, Mapbox API key, DeepL API key, Fuel Finder (GOV.UK One Login), Cloud LLM provider and API key (if configured — shows active privacy warning) |
+| Connections | Email account, calendar, Spotify, Google Maps API key, Mapbox API key, DeepL API key, Fuel Finder (GOV.UK One Login). Sub-pages per cloud LLM provider (Anthropic, OpenAI, Copilot) for API key management — each shows active privacy warning when configured |
 | About | Version, creator info, licence, check for updates |
 
 ### Desktop — System Tray
@@ -1531,14 +1716,18 @@ Same principle as desktop — waveform dominates, minimal UI.
 | Tray icon | Animated tray icon | Standard app icon with notification badge |
 | Wake word | Available (active/passive modes) | Optional — significant battery drain |
 
-**Tap to talk:** User taps the button once to start listening. Stops automatically after 10 seconds of silence (configurable in settings).
+**Voice input modes:**
+
+- **Push-to-talk** (default) — hold the button while speaking, release when done. No silence timeout — the user controls the duration.
+- **Lock mode** — tap and swipe/drag up (like Discord voice messages) to lock recording on. Stays recording until the user taps again to stop. No silence timeout in locked mode.
 
 **Button visual states:**
 
 | State | Appearance |
 |---|---|
 | Ready | Static mic icon |
-| Listening | Pulsing ring around button in primary colour |
+| Listening (push-to-talk) | Pulsing ring around button in primary colour |
+| Listening (locked) | Solid ring around button with lock icon |
 | Processing | Spinning animation |
 | Speaking | Waveform animation on button |
 
@@ -1563,11 +1752,17 @@ Same layout as mobile but simplified:
 
 ### LLM Crash (Ollama goes down)
 
+**Restart mechanism (two layers):**
+
+1. **OS service manager** (primary) — systemd on Linux (server, car Pi), Windows Service on Windows. Handles restart, restart limits, restart delays, and logging natively. If Ollama crashes, the OS restarts it before the application even notices.
+2. **Application-level health check** (secondary) — the .NET app pings Ollama every few seconds. If the process is alive but unresponsive (hung/frozen/deadlocked), the app kills and restarts the process. Catches cases the OS service manager misses.
+
 | Scenario | Response |
 |---|---|
-| Crashes mid-response | Catches error, tells user, attempts auto-restart |
+| Crashes mid-response | OS service manager restarts Ollama. App catches error, tells user, waits for restart to complete. |
 | Won't restart | Falls back to limited mode — skills that don't need LLM still work (timers, system controls, open apps) |
 | Keeps crashing (loop) | After 3 restart attempts in 10 minutes, stops trying, notifies user, suggests pre-flight checker |
+| Hung/frozen (process alive but unresponsive) | Application health check detects unresponsiveness, kills and restarts the process |
 
 ### Skill Exception
 
@@ -1723,23 +1918,77 @@ Conversations, memories, email/calendar content, API keys, voiceprints, search q
 ### Server Access (multi-device)
 
 - Cloudflare Tunnel (no ports exposed)
-- API key per client or mutual TLS certificates
+- **API key per client** — each device (desktop, mobile, Telegram bot) gets a unique API key. Keys are revokable from the server if a device is compromised. The server maintains a list of authorised client keys.
 - HTTPS via Cloudflare Tunnel (automatic)
 
 ### Data at Rest
 
-- Plain text config files for now
-- Encryption can be added later if needed
+All secrets (API keys, OAuth tokens, SMTP credentials, cloud LLM keys, JWT signing keys) are stored in HashiCorp Vault via the `virtual-assistant/` path defined in the secrets management design. No secrets are stored in application config files or on disk. The application retrieves secrets from Vault at startup and holds them in memory only.
+
+Non-sensitive configuration (UI preferences, skill toggles, personality files, colours) remains in local config files.
+
+See the [Secrets Management Design](secrets-management-design.md) for full details on Vault infrastructure, authentication, and per-application policies.
 
 ### Authentication for Typed Interaction
 
 - Default: OS session trust (logged in = trusted)
-- Optional: PIN or biometric for sensitive actions
-- User configures which skills require additional auth
+- Optional: PIN or fingerprint for sensitive actions
+- User configures which skills require additional auth in the Security section of settings
+
+**Setup:**
+
+- PIN and fingerprint are configured in settings (Security section). The user cannot require authentication on a skill until at least one method is set up — the assistant informs them if they try.
+- Fingerprint authentication uses a physical fingerprint scanner if one is connected. If not, the assistant displays a QR code that the user scans with their phone to authenticate via the phone's fingerprint reader.
+
+**Session caching:**
+
+- Once authenticated for a task, the session remains unlocked for the duration of that action (e.g. reading through emails, reviewing financial documents).
+- The assistant tracks task completion and re-locks automatically when the user moves on to something else.
+- No persistent unlock — each new sensitive task requires re-authentication.
+
+### Local Secret Storage (per-device, user-owned credentials)
+
+User-owned secrets (API keys, OAuth tokens, email passwords, etc.) are stored locally on each device using the `native-secrets` .NET library, which provides a single API across all platforms:
+
+| Platform | Backend | Protection |
+|---|---|---|
+| Windows | Windows Credential Manager (DPAPI) | Encrypted, tied to user account |
+| macOS | Keychain | Hardware-backed (Secure Enclave) |
+| iOS | iOS Keychain | Hardware-backed (Secure Enclave) |
+| Android | Android Keystore | Hardware-backed (TEE/StrongBox) |
+| Linux (desktop) | libsecret (GNOME Keyring / KDE Wallet) | Encrypted, session-bound |
+| Raspberry Pi (Car edition) | TPM 2.0 HAT module (~£20-25) | Hardware-backed (tamper-resistant) |
+
+These secrets are per-user, per-device. They are not shared across devices or stored in Vault. Each device holds its own copy of the secrets the user configured on that device.
 
 ### USB Portable
 
-- Optional encryption with password can be added later if needed
+The USB has two partitions:
+
+1. **Unencrypted partition** — holds VeraCrypt portable and a small launcher app
+2. **Encrypted partition (VeraCrypt)** — holds the assistant, personality files, memories, and all data
+
+**Secrets within the encrypted volume** are additionally protected by an AES-256 encrypted secrets file, locked with a **separate password** from the VeraCrypt volume password. Two layers, two different passwords.
+
+**Launcher app** (on the unencrypted partition):
+
+1. On plug-in, the user runs the launcher (or it auto-runs)
+2. The launcher checks the host machine's OS credential store for cached VeraCrypt and secrets file passwords
+3. If found (returning to a known machine) — mounts the VeraCrypt volume automatically, decrypts the secrets file, launches the assistant. Fully automatic.
+4. If not found (first use on this machine) — prompts for both passwords, caches them in the host's OS credential store, mounts, decrypts, launches
+5. On unplug — VeraCrypt dismounts, everything sealed
+
+**VeraCrypt options:** The launcher tries the installed version of VeraCrypt first (best experience — silent mount, no admin prompt). If not installed, falls back to VeraCrypt portable on the unencrypted partition (requires admin rights on Windows for the initial mount).
+
+### Cloud LLM API Key Management
+
+Cloud LLM providers (Anthropic, OpenAI, Copilot) are configured in settings under Connections, with a dedicated sub-page per provider. Each sub-page shows an active privacy warning reminding the user that cloud LLM usage sends conversation data to external servers.
+
+- **Entry:** API key entered in the provider's settings sub-page
+- **Validation:** A test API call is made immediately on entry to confirm the key works. Invalid keys are rejected with a clear error message.
+- **Storage:** Keys are stored in Vault at `secrets/virtual-assistant/llm`, never in config files
+- **Expiry:** If a key stops working (expired, revoked, quota exceeded), the assistant notifies the user and falls back to the local LLM
+- **Rotation:** Keys can be updated at any time through the same settings sub-page
 
 ---
 
@@ -1747,8 +1996,9 @@ Conversations, memories, email/calendar content, API keys, voiceprints, search q
 
 ### Export
 
-- User can export all their data at any time
-- Produces a ZIP containing all files in original formats
+- User can export their data at any time
+- **Selective export** — the user chooses which categories to include. Defaults to diagnostic data only. Additional categories (memories, preferences, personality, biometric data) are clearly labelled so the user knows what they're including.
+- Produces a ZIP containing selected files in original formats
 - Their data, their right
 
 ### Migration Between Assistants
@@ -2600,7 +2850,7 @@ The hologram can activate for notifications outside of conversations. Activation
 
 #### Per-Skill Toggle
 
-Each skill has a "hologram alerts: always" toggle in its settings. When enabled, the hologram activates for that skill's notifications regardless of urgency. This is an override for situations where the user always wants visual notification for a specific skill.
+Each skill has a "hologram alerts: always" toggle in its settings. When enabled, the hologram activates for that skill's notifications regardless of urgency. This is an override for situations where the user always wants visual notification for a specific skill. **This toggle is still subject to focus mode rules** — focus mode suppresses notifications as defined in Section 12, and the assistant's intelligent activation logic (below) decides whether to interrupt. The toggle means "activate the hologram whenever this skill would normally notify", not "bypass focus mode."
 
 #### Intelligent Activation
 
@@ -2653,6 +2903,8 @@ MediaPipe face tracking via a standard webcam. Runs locally (no data sent anywhe
 A stepper motor rotates the display to face the user. Uses the same ESP32 + serial-over-USB pattern as the Halo AI crystal. The base is designed from day one to accommodate both static and motorised use — the static version has a flat mounting plate with a cavity underneath sized for the motor, bearing, and slip ring (for power/data without cable tangling). Users who want the motorised upgrade add the components into the pre-designed cavity without reprinting or replacing the base.
 
 ESP32 firmware gains a motor control module. Voice-direction localisation or webcam-based position detection determines which direction to face.
+
+When the head tracking toggle is enabled, the existing webcam + MediaPipe setup also supports **wave-to-wake gesture recognition** as an alternative to the voice wake word. MediaPipe supports hand gesture recognition natively — no additional hardware needed. The user can wave at the hologram to get the assistant's attention, like getting someone's attention across the room. This gesture trigger is only available when the head tracking webcam is enabled.
 
 ### Motorised Base Hardware
 
@@ -3299,6 +3551,7 @@ The full integration specification is in the Stark Table design document. This s
 | Discovery | Uses the same assistant discovery mechanism as the mobile app — family server or Hunter Industries API (Section 14) |
 | Binding | Configured to one assistant in the table's settings. Changeable but not expected to change frequently. |
 | Reconnection | Auto-reconnects when network or assistant server becomes available |
+| Disconnection | A visible indicator is shown on the table when the assistant server connection is lost. If a prompt was in-flight when the connection dropped, it is lost — this is accepted. The table does not auto-save work; saving is the user's responsibility. |
 | Identity | The assistant identifies users at the table via speaker recognition (Section 10). The table's physical fingerprint sensor is for table access only and is not shared with the assistant. |
 
 ### Output Routing
@@ -3602,6 +3855,8 @@ Modules that depend on later skills not yet installed are simply absent from the
 
 **⚠ Security review required before implementation.** Smart home control through an LLM-based assistant introduces significant security concerns — unauthorised access to locks/alarms via compromised assistant, voice spoofing, accidental LLM misinterpretation of conversation as commands, and the assistant becoming an additional attack surface on the home network. This skill requires a dedicated security review before any implementation begins. The scope (read-only status vs full control, which device categories are permitted, what mitigations are sufficient) will be determined during that review.
 
+**Additional consideration for the security review:** Multi-user consensus routines. When multiple household members are detected home simultaneously (via speaker recognition), routines that affect shared spaces (lighting, heating, media) should consider whether to ask for agreement before triggering: "Partner just got home — start movie mode?" The scope and behaviour of multi-user consensus should be defined during the security review.
+
 **Possible approaches (to be decided after security review):**
 
 | Approach | Risk | Value |
@@ -3857,3 +4112,384 @@ Documents are previewed in the desktop UI before export. The user can review for
 **Relationship to quick text drafting (MVP #20):**
 
 Quick text drafting is short-form, inline, and immediate — "draft a reply to this email", "write a quick message to Dave." Document generation is long-form, structured, and produces a file. The two skills are complementary — quick text drafting for everyday communication, document generation for anything that needs formatting and export.
+
+---
+
+### 37.16 Security Camera Monitoring
+
+**Depends on:** Phase 5 (external APIs), Phase 6 (proactive behaviour), Phase 8 (multi-device for Telegram alerts)
+
+**⚠ Privacy and legal review required before implementation.** Security camera monitoring involves processing biometric data (face recognition), tracking individuals, and recording activity. UK GDPR applies if cameras capture any area beyond the property boundary. CCTV signage is required, and subject access requests must be honoured. This skill requires a dedicated privacy review to ensure compliance.
+
+Monitors exterior security cameras for the user's home, providing context-aware alerts, tracking who comes and goes, detecting patterns over time, and integrating camera events into the assistant's daily briefing and conversational queries.
+
+#### Design Principles
+
+- The assistant is the brain — the camera system is the eyes and ears
+- All camera modes (arm/disarm) are handled by the assistant's context logic, not the camera system's built-in modes
+- All cameras and detections remain active 24/7 — the assistant decides what matters, not the camera firmware
+- The skill is designed with an abstraction layer to support multiple camera backends
+
+#### Supported Hardware Options
+
+The skill supports two hardware configurations through a backend abstraction layer. The assistant's behaviour, notification logic, and query capabilities are identical regardless of which backend is used.
+
+**Option A — UniFi Protect:**
+
+| Item | Specification |
+|---|---|
+| Console | UniFi Dream Machine SE (router + NVR + firewall + VLANs) |
+| Cameras | 4× UniFi G6 Turret (4K, on-camera face recognition and LPR) |
+| Doorbell | UniFi G4 Doorbell Pro (or G6 Entry when available) |
+| AI | UniFi AI Key (person re-identification, natural language search, speech transcription) |
+| Access point | UniFi U7 Pro (WiFi 7, replaces ISP router WiFi) |
+| Switch | UniFi Switch Ultra 60W (for wired non-PoE devices) |
+| Storage | Surveillance-rated HDD in the Dream Machine SE (4-8TB, rolling overwrite) |
+| Connection | WebSocket subscription to Protect event stream |
+| API | UniFi Protect Integration API v1 (REST + WebSocket) |
+| Library | `UniFi.Protect.Client` (NuGet — C#) or `uiprotect` (Python) |
+
+**Option B — Reolink + Frigate:**
+
+| Item | Specification |
+|---|---|
+| Cameras | 4× Reolink RLC-833A (4K PoE turret) |
+| Doorbell | Reolink Video Doorbell PoE |
+| NVR | Reolink RLN8-410 (8CH PoE, continuous recording) |
+| AI processing | Mini PC (Intel N100, 8GB RAM) running Frigate NVR |
+| AI accelerator | Intel iGPU (OpenVINO) or Hailo-8L module |
+| Router | Existing ISP router (no VLANs/firewall in this option) |
+| Storage | 2-4TB in the Reolink NVR (rolling overwrite) |
+| Connection | MQTT subscription via Mosquitto broker |
+| API | Frigate REST API + MQTT events |
+| AI features | Frigate 0.16+ (face recognition, LPR), DeepFrigate fork (person re-ID), Frigate Semantic Search (natural language queries), Frigate GenAI (VLM event descriptions via local Ollama) |
+
+#### Backend Abstraction Layer
+
+The skill communicates through a `ICameraBackend` interface that normalises events from either system:
+
+```
+ICameraBackend
+├── ConnectAsync() — establish WebSocket (Protect) or MQTT (Frigate) connection
+├── SubscribeToEvents() — receive real-time detection events
+├── GetSnapshot(cameraId) — fetch current still image
+├── GetEventClip(eventId) — fetch video clip for a detection event
+├── GetEventHistory(filters) — query historical events
+├── GetCameras() — list all cameras with names and zones
+├── SearchEvents(query) — natural language search (AI Key or Frigate Semantic Search)
+└── SpeakThroughCamera(cameraId, message) — two-way audio (doorbell only)
+```
+
+Implementations: `UniFiProtectBackend` and `FrigateBackend`. The assistant's notification logic, pattern detection, and query handling are identical regardless of backend.
+
+#### Detection Types
+
+All detections are received in real time and processed by the assistant's priority engine:
+
+| Detection Type | Source (UniFi) | Source (Frigate) |
+|---|---|---|
+| Person | G6 camera | YOLO model |
+| Vehicle | G6 camera | YOLO model |
+| Animal | G6 camera | YOLO model |
+| Package | G6 camera | YOLO model |
+| Known face recognised | G6 camera (on-camera AI) | Frigate face recognition (InsightFace) |
+| Unknown person re-identified | AI Key | DeepFrigate fork (DeepOCSORT + OSNet) |
+| Licence plate read | G6 camera (on-camera AI) | Frigate LPR |
+| Doorbell ring | Protect event | ONVIF event |
+| Glass break (audio) | Protect audio analytics | Not available |
+| Smoke/CO alarm (audio) | Protect audio analytics | Not available |
+| Baby crying (audio) | Protect audio analytics | Not available |
+| Speaking/voices (audio) | Protect audio analytics | Not available |
+
+#### Camera Naming and Zones
+
+Each camera has a user-configured name (e.g. "Front Door", "Back Garden", "Side Passage"). Camera names are read from the camera system's own configuration — the assistant does not duplicate them.
+
+Within each camera's field of view, **detection zones** can be configured with different priority weightings. For example, a front camera might have:
+
+- **Driveway zone** — detections are notable
+- **Pavement/road zone** — detections are logged but low priority
+- **Front garden zone** — detections are notable
+
+Zone configuration is done in the camera system (Protect zones or Frigate zones). The assistant reads zone names and maps them to its own priority rules.
+
+#### Context-Aware Priority System
+
+The assistant does not use the camera system's arm/disarm modes. Instead, it maintains its own context engine that weighs multiple dimensions to calculate a priority score for every detection event:
+
+**Dimensions:**
+
+| Dimension | Examples |
+|---|---|
+| **Who** | Known person (family, friend) vs stranger vs re-identified unknown |
+| **Where** | Camera and zone — front garden (public-facing, lower priority) vs side passage (private, higher priority) |
+| **When** | Time of day, day of week — 3am is more concerning than 3pm |
+| **User status** | Home, out, asleep, on holiday |
+| **Activity context** | Hosting a BBQ, expecting a delivery, partner out for the night |
+| **Detection type** | Glass break is always urgent, package delivery is always informational |
+| **Person identity** | Partner in the side passage = low priority; stranger in the side passage = high priority |
+
+**Context can be set by:**
+
+- Voice command — "I'm having a BBQ", "we're on holiday until Friday", "partner is out tonight"
+- Automatic detection — speaker recognition identifies who is home
+- Schedule — recurring contexts (e.g. "partner works late every Thursday")
+- The assistant can ask — "I noticed your partner hasn't been detected since this morning. Are they out?"
+
+**Priority levels:**
+
+| Level | Behaviour | Examples |
+|---|---|---|
+| **Urgent** | Alert immediately on all available channels | Stranger at side passage at night; glass break; smoke alarm; loitering while on holiday |
+| **Notable** | Mention at next interaction or include in daily briefing | Package delivered; partner got home at midnight; fox in the garden at 2am |
+| **Logged** | Recorded in event log, not mentioned unless asked | Neighbour walked past front camera; known car on the road |
+
+#### Multi-Device Notification Routing
+
+Alert delivery depends on urgency and the user's current context:
+
+| Urgency | Delivery |
+|---|---|
+| **Urgent** | All channels simultaneously — voice announcement (if home), Telegram push, mobile app notification |
+| **Notable** | Included in next assistant interaction or daily briefing. Telegram push if the user is out and has Telegram alerts enabled |
+| **Logged** | No active notification. Available via query ("what happened last night?") |
+
+#### Pattern Detection
+
+The assistant analyses detection events over time to identify and proactively report patterns:
+
+- **Same unknown person** visiting repeatedly (re-identified across separate occasions via AI Key or DeepFrigate re-ID)
+- **Same unknown vehicle** appearing regularly (via LPR matching the same plate)
+- **Unusual frequency** of activity at odd hours
+- **Property casing** — brief visits to the front, looking around, leaving
+- **Repeated visits when user is out** — same unknown person visiting when only another household member is home
+- **Missed deliveries** — delivery driver detected at door but no package detection
+
+Pattern alerts are delivered privately to the **creator/primary user only** and presented neutrally as data: "The same unrecognised person has visited 3 times this week between 2-4pm while you were out." The assistant does not make assumptions or judgements.
+
+#### Snapshot, Clip, and Evidence Management
+
+**On-demand access:**
+
+- "Show me the front door" — current live snapshot from any camera
+- "Show me what happened in the back garden last night" — query historical events and return clips
+- "Who's been to the house today?" — summarise detection events with optional snapshots
+
+**Event-driven access rules:**
+
+| Event type | Automatic snapshot/clip? |
+|---|---|
+| Urgent | No — alert immediately without delay. Evidence available on request after the fact |
+| Notable | Snapshot/clip available on request |
+| Pattern evidence | **Automatically saved** — snapshots and clips from each occurrence are proactively stored locally when a pattern is flagged |
+
+**Retention (three tiers):**
+
+| Tier | Storage | Retention |
+|---|---|---|
+| Camera system footage | NVR internal HDD | Rolling overwrite based on drive capacity (4TB ≈ 50-80 days with 5 cameras) |
+| Event log (metadata) | Assistant's SQLite database | Configurable retention period (default 6-12 months), auto-pruned. Can be extended per-event ("keep everything from this week") |
+| Assistant-saved evidence | Local storage / NAS | Retained until the user explicitly says to delete. Used for pattern evidence, crime footage, or any event the user says "keep that" to |
+
+**Evidence protection:** When the assistant flags a pattern or the user requests footage retention, relevant clips and snapshots are **exported from the camera system and saved locally** before the NVR's rolling overwrite can delete them. This ensures important footage survives regardless of NVR storage capacity.
+
+**Crime/incident mode:** The user can tell the assistant "protect all footage from [time period]" or "there was a break-in next door, save everything from tonight." The assistant exports and preserves all footage and events from the specified period and extends the event log retention for those entries indefinitely.
+
+#### Two-Way Audio
+
+Limited to the doorbell camera only. The assistant can:
+
+- Relay a voice message through the doorbell speaker — "Tell them I'll be down in a minute"
+- Announce via the assistant's voice (using the configured TTS voice) through the doorbell
+
+No two-way audio on exterior cameras. The user controls cameras manually through the camera system's own app if PTZ zoom is needed.
+
+#### Voice Interaction (Configurable)
+
+All camera voice features are toggleable in settings:
+
+| Feature | Default | Description |
+|---|---|---|
+| Voice alerts | On | Assistant speaks proactively: "There's someone at the front door" |
+| Doorbell announcements | On | "Your mum is at the door" (when face recognised) or "Someone's at the door" |
+| Voice commands | On | "Show me the front door", "Who's been here today?" |
+| Two-way talk relay | On | "Tell them I'll be two minutes" — speaks through doorbell |
+
+#### Welcome Home Briefing
+
+When face recognition detects the creator or primary user arriving home (identified via doorbell or front-facing camera), the assistant triggers a personalised welcome home message and briefing. This is configurable and can be toggled on/off.
+
+**Behaviour:**
+
+- Face recognition identifies the user approaching the front door or driveway
+- The assistant greets the user by name via the nearest speaker or the doorbell: "Welcome home, Toby"
+- Delivers a brief summary of what happened while they were out:
+  - Visitors — "Your mum stopped by at 2pm and left after about an hour"
+  - Deliveries — "A package was delivered at 3:15pm, it's by the front door"
+  - Incidents — "An unknown person was in the side passage at 4pm, I've saved the footage"
+  - Household — "Your partner got home at 5pm"
+  - Other skills can contribute to the welcome briefing (e.g. "You have 3 new emails" from the email skill, "Your 7pm reminder is in 30 minutes" from the reminders skill)
+- If nothing notable happened: "Welcome home, Toby. All quiet while you were out."
+- Briefing length is proportional to what happened — a quick trip to the shops gets a one-liner; a full day out gets a fuller summary
+- Cooldown period (configurable, default 30 minutes) prevents repeated welcome messages if the user steps in and out quickly
+
+**Configuration:**
+
+| Setting | Default | Description |
+|---|---|---|
+| Welcome home enabled | On | Toggle the feature entirely |
+| Include camera summary | On | Summarise camera events while away |
+| Include other skills | On | Allow email, reminders, calendar etc. to contribute |
+| Cooldown period | 30 minutes | Minimum gap between welcome messages |
+| Delivery method | Nearest speaker | Where the welcome message plays (nearest speaker, doorbell, all speakers) |
+
+#### Morning Briefing Integration
+
+If the daily briefing skill (37.8) is configured, the camera skill contributes an overnight/previous-day summary:
+
+- Notable events from the previous day and overnight
+- Package deliveries
+- Known person arrivals and departures
+- Any patterns flagged since the last briefing
+- Any footage the assistant has proactively saved
+
+Example: "Overnight: a package was delivered at 4pm yesterday, your partner got home at 11:30pm, and a fox was in the back garden at 2am. Nothing unusual."
+
+#### Catch-Up on Missed Events
+
+If the assistant restarts or goes offline temporarily, on reconnection it:
+
+1. Queries the camera system's event log for all events since the last processed timestamp
+2. Runs each event through the priority engine retroactively
+3. Flags anything that would have been urgent or notable
+4. Reports a summary: "I was offline for 23 minutes. During that time: 2 person detections on the front camera (both your partner), 1 vehicle detection on the driveway (your car). Nothing unusual."
+
+#### Privacy and Guest Handling
+
+**Known people:** Family and friends registered in the face recognition system are tracked and their data retained indefinitely. The assistant recognises them by name and adjusts priority accordingly.
+
+**Guests:** Treated as normal detections. The assistant flags unusual behaviour (e.g. a known guest arriving when everyone is out) but does not build persistent profiles for one-time visitors unless explicitly told to.
+
+**Unknown people:** Re-identification profiles and detection data are retained for a **configurable period** (default 1 month), then auto-pruned. The user can extend retention on specific unknown person profiles.
+
+**Neighbours and public areas:** Cameras may capture pavement and road areas. These zones should be configured as low-priority in the zone settings. The assistant does not build profiles on routine passersby. However, it does monitor for incidents (accidents, break-ins at neighbouring properties) and alerts urgently if detected.
+
+**Emergency monitoring:** If the assistant detects what appears to be a crime or emergency in the camera's field of view (including on a neighbour's property or on the road), it alerts urgently so the user can call emergency services. Associated footage is automatically protected from deletion.
+
+**Data deletion:** A specific person's face data, re-identification profile, and associated events can be deleted on request to comply with potential subject access requests under UK GDPR.
+
+#### Skill Configuration
+
+Configuration is split between the camera system and the assistant:
+
+**Configured in the camera system (Protect / Frigate):**
+
+- Camera names and positions
+- Detection zones (boundaries and names)
+- Recording quality and schedule
+- RTSP/stream settings
+
+**Configured in the assistant:**
+
+- Priority rules per zone (which zones are high/low priority)
+- Known people (face recognition training images and names)
+- Context rules (what constitutes "unusual" for each time/status combination)
+- Notification routing preferences (which urgency levels go to which devices)
+- Retention periods (event log, unknown person data)
+- Voice feature toggles
+- Morning briefing inclusion
+- Pattern detection sensitivity
+- Trusted people list (who gets pattern alerts — creator only by default)
+
+#### Approximate Hardware Costs
+
+**Option A — UniFi Protect (prices ex VAT from UK Ubiquiti Store, December 2026):**
+
+| Item | Qty | Unit Price | Total |
+|---|---|---|---|
+| Dream Machine SE | 1 | £395 | £395 |
+| G6 Turret | 4 | £159 | £636 |
+| G4 Doorbell Pro | 1 | ~£200 | ~£200 |
+| U7 Pro Access Point | 1 | £140 | £140 |
+| Switch Ultra 60W | 1 | £109 | £109 |
+| AI Key | 1 | £635 | £635 |
+| Surveillance HDD (4TB) | 1 | ~£142 | ~£142 |
+| **Total (ex VAT)** | | | **~£2,257** |
+| **Total (inc VAT at 20%)** | | | **~£2,708** |
+
+Additional capabilities included: VLANs, advanced firewall, IDS/IPS (3.5 Gbps), WiFi 7 access point, person re-identification, natural language search, speech transcription.
+
+**Option B — Reolink + Frigate (approximate UK prices inc VAT, December 2026):**
+
+| Item | Qty | Unit Price | Total |
+|---|---|---|---|
+| Reolink RLC-833A 4K Turret | 4 | ~£100 | ~£400 |
+| Reolink Video Doorbell PoE | 1 | ~£100 | ~£100 |
+| Reolink RLN8-410 8CH PoE NVR (2TB) | 1 | ~£220 | ~£220 |
+| Mini PC (Intel N100, 8GB, 256GB) | 1 | ~£200 | ~£200 |
+| Hailo-8L AI accelerator (optional) | 1 | ~£60 | ~£60 |
+| **Total (inc VAT)** | | | **~£980** |
+
+Additional capabilities included: Frigate Semantic Search (natural language queries), Frigate GenAI (VLM event descriptions via local Ollama), face recognition, LPR, person re-ID (DeepFrigate fork). Does not include VLANs, firewall, or WiFi access point (uses existing ISP router).
+
+**Optional for both options:**
+
+- Garage camera (additional ~£159-210 depending on option)
+- Second WiFi access point for larger homes (Option A only, ~£140)
+- NAS for evidence backup storage (user may already have one planned)
+
+---
+
+### 37.17 Routine Learning via Observation
+
+**Depends on:** Phase 6 (proactive behaviour), Phase 9 (smart home control if routines involve smart home devices)
+
+Instead of the user manually building routines (custom routines skill, #13), the assistant watches daily patterns over time and suggests them organically.
+
+**Behaviour:**
+
+- The assistant tracks recurring patterns across skills and time: lights dimmed at the same time each evening, music played during the same activity, the same sequence of actions each morning
+- After detecting a consistent pattern (minimum threshold: same behaviour on 5+ occasions over 2+ weeks), the assistant proposes it: "I've noticed you dim the lights and put on lo-fi music at 9pm on weeknights — want me to call that 'focus time' and do it automatically?"
+- If the user agrees, the routine is saved and activated
+- If the user declines, the assistant does not suggest the same pattern again
+- Learned routines appear in the custom routines settings alongside manually created ones — no distinction in how they're managed
+
+**Rate controls:**
+
+- Maximum 1 routine suggestion per week (avoid nagging)
+- Minimum 5 occurrences before suggesting
+- Pattern must span at least 2 weeks to filter out temporary habits
+
+---
+
+### 37.18 Medication and Health Reminders
+
+**Depends on:** Phase 5 (external APIs), Phase 6 (proactive behaviour)
+
+**⚠ To be explored as an option.** A dedicated health skill that goes beyond generic timers/reminders with health-specific features.
+
+**Potential features:**
+
+- Recurring medication schedules (e.g. twice daily, with food, specific times)
+- Missed dose alerts with escalating urgency
+- Medication context ("take with food", "don't take with grapefruit juice")
+- Symptom tracking via voice ("Journal: headache this morning")
+- Appointment follow-up reminders ("Your GP appointment is in 3 days — anything you want to discuss?")
+- Refill reminders based on supply tracking
+
+**Privacy considerations:** Health data is highly sensitive. All health data stays local (per-assistant, never shared with siblings). The user must explicitly opt in to this skill. No health data is included in data exports unless specifically selected.
+
+---
+
+## 38. Required Documentation
+
+Documentation that needs to be written alongside or after development. These are user-facing guides, wiki pages, and internal references that support the assistant's features and configuration.
+
+| Topic | Description | When needed |
+|---|---|---|
+| Multi-device sync behaviour | Document last-write-wins behaviour, what syncs, what doesn't, and edge cases (e.g. simultaneous edits on different devices) | Phase 8 (multi-device) |
+| Skill setup wiki guides | Per-skill guides for finding technical details (IMAP servers, API keys, OAuth setup) for users configuring skills | Phase 5 (APIs) |
+| VeraCrypt USB setup guide | How to set up VeraCrypt, mount the encrypted volume, and configure the launcher for USB portable edition | Phase 1 (distribution) |
+| Security camera hardware setup | Installation guide for both UniFi and Reolink + Frigate hardware options | Phase 5 (later skills) |
+| Smart home security review | Dedicated review of security concerns for LLM-controlled smart home devices (locks, alarms, etc.) — scope, mitigations, permitted device categories | Before smart home skill implementation |
+| Accessibility guidelines | WCAG AA compliance checklist for all UI surfaces (desktop, mobile, settings, hologram) | Phase 4 (desktop UI) |
