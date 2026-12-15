@@ -174,6 +174,7 @@ secrets/
   home-bills-tracker/
     jwt             # JWT signing key
     smtp            # Host, port, username, password
+    file-encryption # 256-bit master key for file attachment encryption (wraps per-file DEKs)
   droid-brain/
     llm             # Cloud LLM API keys
   bones-and-brew/
@@ -1125,11 +1126,12 @@ This is the existing deployed Archive Scanner. The migration steps in the "Archi
 
 #### HomeBillsTracker (Python + React)
 
-**Vault paths:** `secrets/home-bills-tracker/jwt`, `secrets/home-bills-tracker/smtp`
+**Vault paths:** `secrets/home-bills-tracker/jwt`, `secrets/home-bills-tracker/smtp`, `secrets/home-bills-tracker/file-encryption`
 
 **What moves to Vault:**
 - JWT signing key
 - SMTP host, port, username, password
+- File encryption master key (256-bit, used to wrap per-file DEKs for bill PDF and receipt image encryption)
 
 **What stays in config / environment:**
 - `vault.address`, `vault.role_id`

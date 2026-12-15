@@ -159,6 +159,7 @@ Properties
   └── Settings
         ├── currency (GBP, USD, EUR, etc. — set once during setup)
         ├── backup_location (configurable path)
+        ├── receipt_image_retention (keep_forever | days:<n> | delete_after_confirmed)
         └── other site-wide config
 
 Stores (pre-seeded: ASDA, Aldi, Tesco, Lidl, Sainsbury's, Morrisons,
@@ -187,7 +188,7 @@ Receipts
   ├── store, date, total
   ├── shopping_list_id (nullable)
   ├── ReceiptImages (one-to-many — supports multiple photos, long images, or PDFs)
-  │     └── image_path, upload_order
+  │     └── image_path, upload_order, mime_type, original_filename
   └── ReceiptItems
         ├── product, quantity, total_price
         ├── unit_price (calculated: total_price / quantity)
@@ -201,7 +202,7 @@ BillTypes (electricity, gas, water, council_tax, broadband, rent, insurance, etc
 Bills
   ├── bill_type, amount, date, period_start, period_end
   ├── owned_by (user or "shared")
-  ├── attachment_path (encrypted storage)
+  ├── attachment_path (encrypted storage), attachment_mime_type, attachment_filename
   └── type-specific fields (e.g. kWh, unit rate, standing charge for electricity)
 
 MeterReadings
@@ -212,6 +213,11 @@ SmartMeterConfigs (future — architecture designed now)
   ├── provider (n3rgy, glow_hildebrand)
   ├── credentials (encrypted)
   └── meter_type, polling_interval
+
+WebAuthnCredentials (per user, per device — for biometric file access)
+  ├── user_id, credential_id (unique), public_key, sign_count
+  ├── device_name
+  └── created_at, last_used_at
 
 Alerts
   ├── type (price_increase, bill_projection, spending_anomaly, contract_renewal)
@@ -307,6 +313,9 @@ ExternalPriceSources (future)
 - **Receipt image upload + Tesseract OCR processing:**
   - Accepts **multiple photos, a single long image, or a PDF** per receipt
   - Multiple photos: take 2-3 photos covering the full receipt, upload them all
+  - OCR runs on the in-memory upload before encryption — Tesseract never sees an encrypted file
+  - After OCR + user confirmation, images are encrypted (AES-256-GCM) and stored as `.enc` blobs (see Security section)
+  - Retention governed by the `receipt_image_retention` site setting (keep forever / keep X days / delete after confirmed)
   - OCR processes each uploaded file and combines results into one item list
   - **Overlap detection** — if the same line appears in two photos, deduplicate
   - **Auto-consolidation** — identical product lines (same name + same price) merged with combined quantity (e.g. "BURGERS 4PK × 2 = £10.00, unit price: £5.00")
@@ -351,7 +360,7 @@ ExternalPriceSources (future)
   - **n3rgy handler** — Consumer Access to Energy Data API
   - **Glow/Hildebrand handler** — IHD and CAD data access
   - Adapter interfaces designed now, implementation as a future phase
-- Secure file upload for bill PDFs/attachments (encrypted at rest)
+- Secure file upload for bill PDFs/attachments — encrypted on ingest (AES-256-GCM, per-file DEK wrapped by Vault-managed master key), decrypted on-the-fly for authenticated + biometrically verified users (see Security section)
 - Historical bill tracking and comparison
 - **Forecasting engine:**
   - Seasonal time-series forecasting (Facebook Prophet)
@@ -509,7 +518,6 @@ ExternalPriceSources (future)
 - **JWT authentication** with short-lived access tokens + refresh tokens
 - **bcrypt** password hashing (minimum 12 rounds)
 - **API key authentication** for external integrations (hashed storage, linked to bot user, scoped permissions)
-- **File encryption** at rest for bill attachments and receipt images (AES-256)
 - **Smart meter credentials** encrypted at rest (future)
 - **Input sanitisation** on all endpoints (Pydantic models enforce this in FastAPI)
 - **CORS** locked to known origins
@@ -519,6 +527,83 @@ ExternalPriceSources (future)
 - **Automated database backups** — Wednesday and Sunday at midnight, backup location configurable in site settings
 - **Firewall** — only ports 80/443 exposed
 - **Rotating log files** — prevent disk fill from logging
+
+### File Encryption at Rest (AES-256-GCM)
+
+Two-layer protection for bill PDFs and receipt images: application-level per-file encryption (protects while the server is running) plus OS-level partition encryption (protects against physical theft of the SD card/Pi).
+
+#### Layer 1 — Application-Level Per-File Encryption
+
+Each uploaded file is encrypted before it touches disk. Even with shell access to the Pi, the encrypted blobs are unreadable without the Vault-managed master key.
+
+**Encrypted file format:**
+```
+[1-byte version][2-byte wrapped-DEK-length][wrapped DEK][12-byte nonce][16-byte auth tag][ciphertext]
+```
+
+**Upload flow:**
+1. User uploads a bill PDF or receipt image via the React frontend
+2. FastAPI receives the file in memory (never written to disk as plaintext)
+3. Generate a random 256-bit data encryption key (DEK) for that file
+4. Encrypt the file with AES-256-GCM using the DEK → produces nonce, auth tag, ciphertext
+5. Wrap (encrypt) the DEK with the master key (also AES-256-GCM) → wrapped DEK
+6. Write the blob to disk as `{id}.enc`
+7. Store the path, original filename, and MIME type in the database
+
+**Download flow:**
+1. User requests a file — frontend prompts for biometric re-authentication (WebAuthn) or password re-entry
+2. Backend verifies JWT + WebAuthn assertion (or recent password re-entry within configurable window, e.g. 5 minutes)
+3. Read encrypted blob from disk → parse wrapped DEK, nonce, tag, ciphertext
+4. Unwrap DEK with master key → decrypt file → stream to client with correct Content-Type
+
+**Master key management:**
+- Stored in Vault at `secrets/home-bills-tracker/file-encryption`
+- On server startup: app authenticates to Vault via AppRole, retrieves the master key, holds it in memory
+- If Vault is unreachable at startup: app starts in degraded mode — can serve database data but cannot decrypt/encrypt file attachments. A banner in the UI indicates this.
+
+**Key rotation:**
+- Rotating the master key only requires re-wrapping each file's DEK (small, fast) — the files themselves don't need re-encrypting
+- A background task iterates through all wrapped DEKs, unwraps with old key, re-wraps with new key
+
+**Receipt image retention:**
+- A background task (APScheduler) checks receipt image ages against the `receipt_image_retention` site setting
+- Expired receipt files are securely deleted (overwrite + unlink)
+- The database record is updated to remove the `image_path` reference
+
+**File storage layout:**
+```
+/data/home-bills-tracker/
+  attachments/
+    bills/
+      {bill_id}.enc
+    receipts/
+      {receipt_image_id}.enc
+```
+
+**Libraries:** `cryptography` (PyCA) for AES-256-GCM, `py_webauthn` for biometric authentication
+
+#### Layer 2 — OS-Level Partition Encryption (LUKS)
+
+Protects against physical theft of the SD card or Pi. LUKS encryption on the data partition (not the boot partition), unlocked at boot with a passphrase. Transparent to all processes once unlocked. This layer does not replace Layer 1 — it's additive. LUKS protects at rest (device powered off or SD card removed). Layer 1 protects at runtime.
+
+### Biometric File Access (WebAuthn / FIDO2)
+
+Viewing encrypted file attachments requires biometric re-authentication or password re-entry, beyond the existing JWT session.
+
+**How it works:**
+- WebAuthn uses the browser's built-in biometric API — works on phones (fingerprint/Face ID), laptops (Windows Hello), and any FIDO2 security key
+- Users register a WebAuthn credential during account setup or first file access attempt
+- On file download: the frontend calls `navigator.credentials.get()` to prompt for biometrics, then sends the signed assertion to the backend
+- The backend verifies the assertion before serving the decrypted file
+- On devices without biometrics: falls back to password re-entry
+
+**API endpoints:**
+- `POST /api/webauthn/register` — begin registration ceremony (returns challenge)
+- `POST /api/webauthn/register/complete` — complete registration (stores credential)
+- `POST /api/webauthn/authenticate` — begin authentication ceremony (returns challenge)
+- `POST /api/webauthn/authenticate/complete` — complete authentication (returns time-limited file access token)
+- `GET /api/bills/{id}/attachment` — requires JWT + file access token (from WebAuthn or recent password re-entry)
+- `GET /api/receipts/{receipt_id}/images/{image_id}` — same auth requirement
 
 ---
 
