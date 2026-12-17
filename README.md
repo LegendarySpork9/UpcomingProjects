@@ -58,7 +58,7 @@ Galaxy Edge Droids are a little useless outsite of the park which is a little di
 ## Translation Site
 Translating English to fictional languages like Kryptonian or making it accented like German is complicated and in cases not easy to understand. This plan is to create a website where people can input English text and it will then translate that to the given language. This is a site that will hopefully help people to learn how to translate to other languages as it explains how it reached the translation.
 
-## Home Bills Tracker
+## Home Bills Tracker (In Development)
 A website where you can track bills related to home owning/renting such as food shopping, gas, water, council tax etc. Here you scan receipts, enter information and build a history of the expendature of the property. It runs analytics on the entered data to help people better understand their household. You can build shopping lists to predict expendature as well as predict bill price based on past information.
 
 ## Stark Table
